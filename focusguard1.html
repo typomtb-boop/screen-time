@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FocusGuard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0A0A0F;
+    --surface: #111118;
+    --surface2: #18181F;
+    --surface3: #1E1E28;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #F0EFF8;
+    --text2: #8884A0;
+    --text3: #4D4A63;
+    --accent: #7B6EFA;
+    --accent-dim: rgba(123,110,250,0.15);
+    --accent-glow: rgba(123,110,250,0.35);
+    --green: #3DFFA0;
+    --green-dim: rgba(61,255,160,0.12);
+    --amber: #FFB547;
+    --amber-dim: rgba(255,181,71,0.12);
+    --red: #FF5A7E;
+    --red-dim: rgba(255,90,126,0.12);
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+
+  html { font-size: 16px; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Sora', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── LAYOUT ── */
+  .shell {
+    max-width: 420px;
+    margin: 0 auto;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+  }
+
+  /* Background orb */
+  .orb {
+    position: fixed;
+    top: -120px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle, rgba(123,110,250,0.18) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── STATUS BAR ── */
+  .statusbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 24px 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text2);
+    position: relative;
+    z-index: 10;
+  }
+
+  /* ── NAV ── */
+  .nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 24px 16px;
+    position: relative;
+    z-index: 10;
+  }
+  .nav-logo {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .nav-logo span { color: var(--accent); }
+  .nav-badge {
+    background: var(--accent-dim);
+    border: 1px solid var(--accent-glow);
+    color: var(--accent);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 20px;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── SCROLL CONTENT ── */
+  .content {
+    flex: 1;
+    padding: 0 16px 100px;
+    position: relative;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* ── HERO SCORE ── */
+  .score-card {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    overflow: hidden;
+  }
+  .score-card::before {
+    content: '';
+    position: absolute;
+    top: -60px; left: 50%; transform: translateX(-50%);
+    width: 200px; height: 120px;
+    background: radial-gradient(ellipse, rgba(123,110,250,0.25) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .score-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .score-ring {
+    position: relative;
+    width: 140px;
+    height: 140px;
+    margin: 8px 0 4px;
+  }
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-ring-bg { fill: none; stroke: var(--surface3); stroke-width: 8; }
+  .score-ring-fill {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 8;
+    stroke-linecap: round;
+    stroke-dasharray: 345;
+    stroke-dashoffset: 83;
+    filter: drop-shadow(0 0 8px var(--accent-glow));
+    transition: stroke-dashoffset 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .score-num {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    font-size: 42px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    color: var(--text);
+  }
+  .score-num sup { font-size: 16px; font-weight: 400; color: var(--text2); vertical-align: super; }
+  .score-sublabel {
+    font-size: 13px;
+    color: var(--text2);
+    font-weight: 400;
+  }
+  .score-delta {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--green);
+    background: var(--green-dim);
+    padding: 3px 10px;
+    border-radius: 20px;
+  }
+
+  /* ── SECTION HEADER ── */
+  .sec-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 4px 4px 0;
+  }
+  .sec-title {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text2);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    font-family: 'DM Mono', monospace;
+  }
+  .sec-action {
+    font-size: 12px;
+    color: var(--accent);
+    cursor: pointer;
+    font-weight: 400;
+  }
+
+  /* ── HOURLY BAR CHART ── */
+  .chart-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 20px 16px;
+  }
+  .chart-title {
+    font-size: 14px;
+    font-weight: 500;
+    margin-bottom: 16px;
+    color: var(--text);
+  }
+  .chart-title span { color: var(--text2); font-size: 12px; font-weight: 300; margin-left: 6px; }
+  .bar-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 5px;
+    height: 80px;
+  }
+  .bar-col {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    height: 100%;
+    justify-content: flex-end;
+  }
+  .bar {
+    width: 100%;
+    border-radius: 4px 4px 0 0;
+    transition: opacity 0.2s;
+    cursor: pointer;
+    position: relative;
+  }
+  .bar:hover { opacity: 0.8; }
+  .bar-time {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--text3);
+    white-space: nowrap;
+  }
+  .bar-now .bar { box-shadow: 0 0 10px var(--accent-glow); }
+  .bar-now .bar-time { color: var(--accent); }
+  .chart-legend {
+    display: flex;
+    gap: 14px;
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--text2);
+  }
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 2px;
+  }
+
+  /* ── APP BREAKDOWN ── */
+  .apps-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .apps-card-head {
+    padding: 18px 20px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .app-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .app-row:last-child { border-bottom: none; }
+  .app-row:hover { background: var(--surface2); }
+  .app-icon {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .app-info { flex: 1; min-width: 0; }
+  .app-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .app-bar-wrap {
+    height: 4px;
+    background: var(--surface3);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .app-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .app-meta {
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .app-time {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+    display: block;
+    margin-bottom: 3px;
+  }
+  .app-tag {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: 'DM Mono', monospace;
+  }
+  .tag-focus { background: var(--green-dim); color: var(--green); }
+  .tag-distract { background: var(--red-dim); color: var(--red); }
+  .tag-neutral { background: var(--surface3); color: var(--text2); }
+
+  /* ── COACHING INSIGHT ── */
+  .insight-card {
+    background: linear-gradient(135deg, #131320 0%, #1a1430 100%);
+    border: 1px solid rgba(123,110,250,0.25);
+    border-radius: var(--radius);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .insight-card::after {
+    content: '';
+    position: absolute;
+    bottom: -40px; right: -40px;
+    width: 120px; height: 120px;
+    background: radial-gradient(circle, rgba(123,110,250,0.2) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .insight-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--accent-dim);
+    border: 1px solid var(--accent-glow);
+    color: var(--accent);
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    margin-bottom: 12px;
+    letter-spacing: 0.05em;
+  }
+  .insight-chip::before { content: '✦'; font-size: 8px; }
+  .insight-text {
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--text2);
+    font-weight: 300;
+  }
+  .insight-text strong { color: var(--text); font-weight: 500; }
+
+  /* ── FOCUS BLOCKS ── */
+  .blocks-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .block-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .block-item.active {
+    border-color: var(--accent-glow);
+    background: var(--accent-dim);
+  }
+  .block-item.active::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+  }
+  .block-time {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text3);
+    margin-bottom: 6px;
+  }
+  .block-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 8px;
+  }
+  .block-status {
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .block-item.active .block-status { color: var(--accent); }
+  .block-status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--text3);
+  }
+  .block-item.active .block-status-dot {
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+    animation: pulse 2s ease infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* ── STREAK WIDGET ── */
+  .streak-row {
+    display: flex;
+    gap: 10px;
+  }
+  .streak-card {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+  }
+  .streak-num {
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    color: var(--text);
+    line-height: 1;
+    margin-bottom: 2px;
+  }
+  .streak-unit {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .streak-dots {
+    display: flex;
+    gap: 4px;
+    margin-top: 10px;
+  }
+  .streak-dot {
+    width: 20px; height: 4px;
+    border-radius: 2px;
+    background: var(--surface3);
+  }
+  .streak-dot.filled { background: var(--accent); }
+  .streak-dot.today { background: var(--green); box-shadow: 0 0 6px var(--green); }
+
+  /* ── BOTTOM TAB BAR ── */
+  .tabbar {
+    position: fixed;
+    bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 420px;
+    max-width: 100vw;
+    background: rgba(10,10,15,0.85);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid var(--border);
+    display: flex;
+    padding: 10px 0 24px;
+    z-index: 100;
+  }
+  .tab-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    opacity: 0.4;
+    transition: opacity 0.2s;
+  }
+  .tab-item.active { opacity: 1; }
+  .tab-icon {
+    width: 26px; height: 26px;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .tab-icon svg { width: 22px; height: 22px; }
+  .tab-item.active .tab-icon-home path { stroke: var(--accent); }
+  .tab-item.active .tab-icon-apps path { stroke: var(--accent); }
+  .tab-item.active .tab-icon-insight path { stroke: var(--accent); }
+  .tab-item.active .tab-icon-settings path { stroke: var(--accent); }
+  .tab-label {
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    color: var(--text2);
+  }
+  .tab-item.active .tab-label { color: var(--accent); }
+
+  /* ── LIVE ACTIVITY BANNER ── */
+  .live-banner {
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .live-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    flex-shrink: 0;
+    animation: pulse 2s ease infinite;
+  }
+  .live-label {
+    font-size: 13px;
+    color: var(--text);
+    font-weight: 400;
+    flex: 1;
+  }
+  .live-label span { color: var(--text2); font-size: 12px; }
+  .live-score {
+    font-family: 'DM Mono', monospace;
+    font-size: 18px;
+    font-weight: 500;
+    color: var(--green);
+  }
+
+  /* Animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .content > * {
+    animation: fadeUp 0.4s ease both;
+  }
+  .content > *:nth-child(1) { animation-delay: 0.05s; }
+  .content > *:nth-child(2) { animation-delay: 0.10s; }
+  .content > *:nth-child(3) { animation-delay: 0.15s; }
+  .content > *:nth-child(4) { animation-delay: 0.20s; }
+  .content > *:nth-child(5) { animation-delay: 0.25s; }
+  .content > *:nth-child(6) { animation-delay: 0.30s; }
+  .content > *:nth-child(7) { animation-delay: 0.35s; }
+  .content > *:nth-child(8) { animation-delay: 0.40s; }
+</style>
+</head>
+<body>
+<div class="orb"></div>
+<div class="shell">
+
+  <!-- Status Bar -->
+  <div class="statusbar">
+    <span>9:41</span>
+    <span style="display:flex;gap:6px;align-items:center;">
+      <svg width="16" height="10" viewBox="0 0 16 10" fill="none"><rect x="0" y="2" width="3" height="8" rx="1" fill="currentColor" opacity="0.3"/><rect x="4.5" y="1.5" width="3" height="8.5" rx="1" fill="currentColor" opacity="0.5"/><rect x="9" y="0" width="3" height="10" rx="1" fill="currentColor" opacity="0.8"/><rect x="13.5" y="0" width="2.5" height="10" rx="1" fill="currentColor"/></svg>
+      <svg width="14" height="12" viewBox="0 0 14 12" fill="none"><path d="M7 2.5C8.8 2.5 10.4 3.3 11.5 4.5L13 3C11.4 1.1 9.3 0 7 0S2.6 1.1 1 3l1.5 1.5C3.6 3.3 5.2 2.5 7 2.5Z" fill="currentColor" opacity="0.4"/><path d="M7 5C8.1 5 9.1 5.4 9.9 6.2L11.4 4.7C10.2 3.6 8.7 3 7 3S3.8 3.6 2.6 4.7L4.1 6.2C4.9 5.4 5.9 5 7 5Z" fill="currentColor" opacity="0.7"/><circle cx="7" cy="9" r="2" fill="currentColor"/></svg>
+      <svg width="26" height="12" viewBox="0 0 26 12" fill="none"><rect x="0.5" y="0.5" width="22" height="11" rx="3.5" stroke="currentColor" opacity="0.4"/><rect x="1.5" y="1.5" width="17" height="9" rx="2" fill="currentColor" opacity="0.8"/><path d="M23.5 4v4c1.1-.4 1.8-1.2 1.8-2s-.7-1.6-1.8-2Z" fill="currentColor" opacity="0.5"/></svg>
+    </span>
+  </div>
+
+  <!-- Nav -->
+  <div class="nav">
+    <div class="nav-logo">Focus<span>Guard</span></div>
+    <div class="nav-badge">ON-DEVICE AI</div>
+  </div>
+
+  <!-- Scrollable Content -->
+  <div class="content">
+
+    <!-- Live Activity Banner -->
+    <div class="live-banner">
+      <div class="live-dot"></div>
+      <div class="live-label">Deep Work block active <span>· 38 min remaining</span></div>
+      <div class="live-score">76</div>
+    </div>
+
+    <!-- Focus Score Ring -->
+    <div class="score-card">
+      <div class="score-label">Today's Focus Score</div>
+      <div class="score-ring">
+        <svg viewBox="0 0 120 120" width="140" height="140">
+          <circle class="score-ring-bg" cx="60" cy="60" r="55"/>
+          <circle class="score-ring-fill" id="ringFill" cx="60" cy="60" r="55"/>
+        </svg>
+        <div class="score-num" id="scoreNum">76<sup>/100</sup></div>
+      </div>
+      <div class="score-sublabel">Good focus day</div>
+      <div class="score-delta">▲ +11 from yesterday</div>
+    </div>
+
+    <!-- Hourly Chart -->
+    <div>
+      <div class="sec-head">
+        <div class="sec-title">Hourly breakdown</div>
+        <div class="sec-action">7 days ›</div>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Focus vs Distraction <span>Today</span></div>
+      <div class="bar-chart" id="barChart"></div>
+      <div class="chart-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>Focus</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>Distraction</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--surface3)"></div>Inactive</div>
+      </div>
+    </div>
+
+    <!-- App Breakdown -->
+    <div>
+      <div class="sec-head">
+        <div class="sec-title">App breakdown</div>
+        <div class="sec-action">See all ›</div>
+      </div>
+    </div>
+    <div class="apps-card">
+      <div class="apps-card-head">
+        <div class="chart-title">Top apps <span>Last 6 hours</span></div>
+      </div>
+      <div id="appList"></div>
+    </div>
+
+    <!-- AI Coaching Insight -->
+    <div class="insight-card">
+      <div class="insight-chip">AI WEEKLY INSIGHT</div>
+      <div class="insight-text">
+        You lose focus most between <strong>2–4 PM</strong>. Instagram and Safari account for <strong>68% of your distraction time</strong>. Try scheduling your deepest work before lunch — your morning focus score averages <strong>84/100</strong>.
+      </div>
+    </div>
+
+    <!-- Focus Blocks -->
+    <div>
+      <div class="sec-head">
+        <div class="sec-title">Focus blocks</div>
+        <div class="sec-action">+ New ›</div>
+      </div>
+    </div>
+    <div class="blocks-grid">
+      <div class="block-item active">
+        <div class="block-time">9:00 – 11:00 AM</div>
+        <div class="block-name">Deep Work</div>
+        <div class="block-status"><div class="block-status-dot"></div>Active now</div>
+      </div>
+      <div class="block-item">
+        <div class="block-time">2:00 – 3:30 PM</div>
+        <div class="block-name">No Social</div>
+        <div class="block-status" style="color:var(--text3)"><div class="block-status-dot"></div>Scheduled</div>
+      </div>
+      <div class="block-item">
+        <div class="block-time">7:00 – 9:00 PM</div>
+        <div class="block-name">Wind Down</div>
+        <div class="block-status" style="color:var(--text3)"><div class="block-status-dot"></div>Scheduled</div>
+      </div>
+      <div class="block-item" style="border-style:dashed;display:flex;align-items:center;justify-content:center;">
+        <div style="color:var(--text3);font-size:13px;text-align:center;">
+          <div style="font-size:24px;margin-bottom:4px;">+</div>
+          <div>Add block</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Streak + Daily Goal -->
+    <div class="streak-row">
+      <div class="streak-card">
+        <div class="streak-unit">Day streak</div>
+        <div class="streak-num">12</div>
+        <div class="streak-dots">
+          <div class="streak-dot filled"></div>
+          <div class="streak-dot filled"></div>
+          <div class="streak-dot filled"></div>
+          <div class="streak-dot filled"></div>
+          <div class="streak-dot filled"></div>
+          <div class="streak-dot filled"></div>
+          <div class="streak-dot today"></div>
+        </div>
+      </div>
+      <div class="streak-card">
+        <div class="streak-unit">Goal hit rate</div>
+        <div class="streak-num" style="color:var(--green)">83<span style="font-size:14px;color:var(--text2)">%</span></div>
+        <div style="height:4px;background:var(--surface3);border-radius:2px;margin-top:10px;overflow:hidden;">
+          <div style="width:83%;height:100%;background:var(--green);border-radius:2px;box-shadow:0 0 6px var(--green-dim)"></div>
+        </div>
+        <div style="font-size:10px;color:var(--text3);margin-top:6px;font-family:'DM Mono',monospace;">Last 30 days</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Bottom Tab Bar -->
+  <div class="tabbar">
+    <div class="tab-item active">
+      <div class="tab-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="tab-icon-home">
+          <path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/>
+          <path d="M9 21V12h6v9"/>
+        </svg>
+      </div>
+      <div class="tab-label">Home</div>
+    </div>
+    <div class="tab-item">
+      <div class="tab-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/>
+          <rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>
+        </svg>
+      </div>
+      <div class="tab-label">Apps</div>
+    </div>
+    <div class="tab-item">
+      <div class="tab-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2a7 7 0 017 7c0 4-3 6-3 9H8c0-3-3-5-3-9a7 7 0 017-7z"/>
+          <path d="M9 21h6M12 21v1"/>
+        </svg>
+      </div>
+      <div class="tab-label">Insights</div>
+    </div>
+    <div class="tab-item">
+      <div class="tab-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="8" r="4"/>
+          <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+        </svg>
+      </div>
+      <div class="tab-label">Profile</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // Bar chart data
+  const hours = ['6a','7a','8a','9a','10a','11a','12p','1p','2p','3p','now'];
+  const focusData =    [0,  10, 45, 80, 85,  75,  40,  70, 20,  15,  76];
+  const distractData = [0,  5,  10, 10, 12,  20,  45,  20, 70,  75,  20];
+
+  const chart = document.getElementById('barChart');
+  const maxVal = 100;
+  const chartH = 80;
+
+  hours.forEach((h, i) => {
+    const col = document.createElement('div');
+    col.className = 'bar-col' + (h === 'now' ? ' bar-now' : '');
+
+    const fh = Math.round((focusData[i] / maxVal) * chartH * 0.85);
+    const dh = Math.round((distractData[i] / maxVal) * chartH * 0.85);
+    const totalH = fh + dh;
+    const availH = chartH - 16;
+
+    const stack = document.createElement('div');
+    stack.style.cssText = `display:flex;flex-direction:column;justify-content:flex-end;height:${availH}px;width:100%;gap:2px;`;
+
+    if (distractData[i] > 0) {
+      const db = document.createElement('div');
+      const dbh = Math.round((distractData[i] / 100) * availH * 0.9);
+      db.className = 'bar';
+      db.style.cssText = `height:${dbh}px;background:var(--red);opacity:0.7;`;
+      stack.appendChild(db);
+    }
+    if (focusData[i] > 0) {
+      const fb = document.createElement('div');
+      const fbh = Math.round((focusData[i] / 100) * availH * 0.9);
+      fb.className = 'bar';
+      fb.style.cssText = `height:${fbh}px;background:${h==='now'?'var(--accent)':'rgba(123,110,250,0.55)'};`;
+      stack.appendChild(fb);
+    }
+    if (focusData[i] === 0 && distractData[i] === 0) {
+      const empty = document.createElement('div');
+      empty.style.cssText = `height:4px;background:var(--surface3);border-radius:2px;`;
+      stack.appendChild(empty);
+    }
+
+    const label = document.createElement('div');
+    label.className = 'bar-time';
+    label.textContent = h;
+
+    col.appendChild(stack);
+    col.appendChild(label);
+    chart.appendChild(col);
+  });
+
+  // App list
+  const appData = [
+    { icon: '🔷', name: 'Xcode', time: '2h 14m', pct: 82, color: 'var(--accent)', tag: 'focus', tagLabel: 'Deep work' },
+    { icon: '🌐', name: 'Safari', time: '48m', pct: 30, color: 'var(--amber)', tag: 'neutral', tagLabel: 'Browsing' },
+    { icon: '📸', name: 'Instagram', time: '31m', pct: 22, color: 'var(--red)', tag: 'distract', tagLabel: 'Distraction' },
+    { icon: '💬', name: 'Messages', time: '18m', pct: 13, color: 'var(--green)', tag: 'neutral', tagLabel: 'Comms' },
+    { icon: '🎵', name: 'Spotify', time: '1h 05m', pct: 45, color: 'var(--green)', tag: 'focus', tagLabel: 'Background' },
+  ];
+
+  const list = document.getElementById('appList');
+  appData.forEach(app => {
+    const row = document.createElement('div');
+    row.className = 'app-row';
+    row.innerHTML = `
+      <div class="app-icon" style="background:var(--surface2)">${app.icon}</div>
+      <div class="app-info">
+        <div class="app-name">${app.name}</div>
+        <div class="app-bar-wrap">
+          <div class="app-bar-fill" style="width:0%;background:${app.color}" data-pct="${app.pct}"></div>
+        </div>
+      </div>
+      <div class="app-meta">
+        <span class="app-time">${app.time}</span>
+        <span class="app-tag tag-${app.tag}">${app.tagLabel}</span>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+
+  // Animate bars on load
+  setTimeout(() => {
+    document.querySelectorAll('.app-bar-fill').forEach(bar => {
+      bar.style.transition = 'width 0.9s cubic-bezier(0.34, 1.56, 0.64, 1)';
+      bar.style.width = bar.dataset.pct + '%';
+    });
+  }, 200);
+
+  // Tab switching
+  document.querySelectorAll('.tab-item').forEach((tab, i) => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+    });
+  });
+
+  // Score ring animation
+  setTimeout(() => {
+    const ring = document.getElementById('ringFill');
+    const circumference = 2 * Math.PI * 55;
+    const score = 76;
+    const offset = circumference * (1 - score / 100);
+    ring.style.strokeDasharray = circumference;
+    ring.style.strokeDashoffset = offset;
+  }, 300);
+</script>
+</body>
+</html>
